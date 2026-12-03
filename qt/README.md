@@ -1,19 +1,56 @@
 # MR-8000 HMI -- Qt Widgets 版本
 
-Qt 5.15 Widgets + QPainter，运行在 Weston/Wayland 上；四页：工作列表 / 扫描 /
-系统服务 / Loadware。Loadware 后端复用 `src/loadware.py`。
+Qt 5.15 Widgets + QPainter，Weston/Wayland 全屏；四页：工作列表 / 扫描 /
+系统服务 / Loadware。代码已拆成 UI、状态、Loadware 服务和控制通道四层。
+
+## 代码结构
+
+```text
+main.cpp                     QApplication / 字体 / 启动参数
+core/types.h                 Patient / Pkg / Alarm
+core/appstate.h/.cpp         应用状态、患者流程、安装/回滚编排
+core/loadware_service.h/.cpp LoadwareService 接口 + PythonLoadwareService
+control/controlserver.h/.cpp /run/mr-hmi-qt.sock 控制通道
+ui/painter.h                 颜色、字体、QPainter 适配层
+ui/pages.h/.cpp              四个页面的绘制函数
+ui/hmiwindow.h/.cpp          QStackedWidget + 页面 + QTimer + 键盘
+```
+
+数据流：
+
+```text
+ControlServer (socket 线程)
+        │  set_screen / start_exam / install / shot
+        ▼
+HmiWindow (GUI 线程，QStackedWidget)
+        │
+        ├── AppState（mutex 保护）
+        └── Page::paintEvent -> pages.cpp -> QPainter
+                    │
+                    └── LoadwareService（接口）-> PythonLoadwareService
+                                                       -> loadware.py
+```
+
+线程模型：
+
+- GUI 线程：QStackedWidget、QTimer、QPainter；
+- ControlServer 线程：accept/read，屏幕切换通过 `QMetaObject::invokeMethod`
+  投递到 GUI 线程；
+- 安装线程：`std::thread` + QProcess，结果回到 `AppState`（mutex）。
+
+设计说明见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## 构建
 
 ```bash
 cd qt
-make
+make -j4
 ```
 
-板端原生构建（当前方式）：
+板端构建：
 
 ```bash
-scp qt/main.cpp qt/Makefile imx8mp:/opt/mr-hmi/qt/
+scp -r qt/core qt/control qt/ui qt/main.cpp qt/Makefile imx8mp:/opt/mr-hmi/qt/
 ssh imx8mp 'cd /opt/mr-hmi/qt && make -j4'
 ```
 
@@ -21,14 +58,17 @@ ssh imx8mp 'cd /opt/mr-hmi/qt && make -j4'
 
 ## 运行
 
-当前默认由 systemd 启动：
+systemd 默认：
 
 ```bash
 systemctl status mr-hmi-qt --no-pager
 systemctl restart mr-hmi-qt
 ```
 
-手工运行：
+`start-qt-hmi.sh` 等待 HDMI 出现 `1920x1080`，然后启动 Weston + Qt；
+EDID 未就绪时只等待并写日志，不再启动 Python 兜底。
+
+手工启动：
 
 ```bash
 export XDG_RUNTIME_DIR=/run/user/0
@@ -41,9 +81,6 @@ cd /opt/mr-hmi/qt
 ./mr-hmi-qt --screen scan
 ```
 
-`start-qt-hmi.sh` 会等待 HDMI 出现 `1920x1080` 后再启动 Weston + Qt；EDID 未就绪
-时只等待并写日志，不再启动 Python 800×600 兜底。
-
 ## 控制
 
 ```bash
@@ -52,7 +89,7 @@ python3 /opt/mr-hmi/bin/qt_ctl.py screen worklist
 python3 /opt/mr-hmi/bin/qt_ctl.py select_patient 1
 python3 /opt/mr-hmi/bin/qt_ctl.py start_exam
 python3 /opt/mr-hmi/bin/qt_ctl.py screen loadware
-python3 /opt/mr-hmi/bin/qt_ctl.py select 4
+python3 /opt/mr-hmi/bin/qt_ctl.py select 0
 python3 /opt/mr-hmi/bin/qt_ctl.py install
 python3 /opt/mr-hmi/bin/qt_ctl.py shot /tmp/qt_shot.png
 ```
@@ -61,7 +98,7 @@ python3 /opt/mr-hmi/bin/qt_ctl.py shot /tmp/qt_shot.png
 
 ## Loadware
 
-Qt 只做界面和触发，实际校验/安装/回滚由：
+Qt 只做界面和触发，`LoadwareService` 负责调用：
 
 ```bash
 python3 /opt/mr-hmi/bin/loadware.py export
@@ -69,14 +106,15 @@ python3 /opt/mr-hmi/bin/loadware.py install ...
 python3 /opt/mr-hmi/bin/loadware.py rollback ...
 ```
 
-包仓库、state、journal 与 C++ 版共用。
+`FakeLoadwareService` 可以在测试中替换 `PythonLoadwareService`，不需要真实包。
 
 ## 实测
 
 | 项目 | C++/FreeType | Qt Widgets |
 | --- | --- | --- |
-| 内存 RSS | ~17 MB | ~43 MB + Weston |
+| 内存 RSS | ~17 MB | ~50 MB + Weston |
 | 单核 CPU | ~86% | ~44–51% |
+| 帧率 | 15 fps | 15 fps |
 | UI 技术 | FreeType + fb0 | QPainter + Wayland |
 
 ## 切到 C++/FreeType 版

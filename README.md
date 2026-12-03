@@ -11,7 +11,8 @@ Python 不再提供 HMI 页面。
 ## 目录
 
 ```text
-qt/                     Qt Widgets HMI、systemd 服务、启动脚本
+qt/                     Qt Widgets HMI（core/control/ui 分层）
+qt/ARCHITECTURE.md      架构与学习路线
 cpp/                    C++/FreeType HMI
 src/loadware.py         Loadware 后端（校验/安装/激活/回滚）
 src/assets/             定位像与字体许可
@@ -21,6 +22,20 @@ tools/cpp_ctl.py        C++ 控制客户端
 tools/board.py 等        板端串口/调试工具
 screenshots/            Qt 实际运行截图
 ```
+
+## Qt 代码结构
+
+```text
+qt/main.cpp                  QApplication / 字体 / 启动参数
+qt/core/appstate.*           状态、患者流程、安装/回滚编排
+qt/core/loadware_service.*   LoadwareService 接口 + Python 实现
+qt/control/controlserver.*   Unix socket 控制通道
+qt/ui/hmiwindow.*            QStackedWidget + 页面 + QTimer
+qt/ui/pages.*                四页 QPainter 绘制
+qt/ui/painter.h              颜色/字体/QPainter 适配
+```
+
+详细设计见 [qt/ARCHITECTURE.md](qt/ARCHITECTURE.md)。
 
 ## 构建
 
@@ -101,7 +116,7 @@ python3 /opt/mr-hmi/bin/loadware.py status
 
 | 项目 | C++/FreeType | Qt Widgets |
 | --- | --- | --- |
-| 内存 RSS | ~17 MB | ~43 MB + Weston ~28 MB |
+| 内存 RSS | ~17 MB | ~50 MB + Weston ~28 MB |
 | 单核 CPU | ~86% | ~44–51% |
 | 帧率 | 15 fps | 15 fps |
 | 输入 | 键盘 + socket | 键盘 + socket |
