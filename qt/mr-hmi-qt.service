@@ -1,0 +1,21 @@
+[Unit]
+Description=MR-8000 Qt HMI (Weston/Wayland, 1920x1080)
+Documentation=file:///opt/mr-hmi/qt/README.md
+After=multi-user.target
+Conflicts=weston@root.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Environment=MR_HMI_HOME=/opt/mr-hmi
+WorkingDirectory=/opt/mr-hmi/qt
+ExecStart=/opt/mr-hmi/bin/start-qt-hmi.sh
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=8
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

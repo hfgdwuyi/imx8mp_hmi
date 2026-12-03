@@ -1,0 +1,8 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+*.o
+*.ppm
+*.log
+qt/mr-hmi-qt
+cpp/mr-hmi-cpp

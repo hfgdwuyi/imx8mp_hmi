@@ -1,0 +1,6 @@
+mr_slice_hd.jpg
+  Source : Wikimedia Commons, "MRI Brain T2 Axial (10)"
+  Author : 511KeV
+  License: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0)
+  Date   : 2024-06-02
+  Changes: cropped to head, converted to grayscale, resized to 640x640.
