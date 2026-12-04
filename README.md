@@ -33,6 +33,7 @@ qt/control/controlserver.*   Unix socket 控制通道
 qt/ui/hmiwindow.*            QStackedWidget + 页面 + QTimer
 qt/ui/pages.*                四页 QPainter 绘制
 qt/ui/painter.h              颜色/字体/QPainter 适配
+qt/weston.ini                HDMI-A-1 强制 1920x1080@60
 ```
 
 详细设计见 [qt/ARCHITECTURE.md](qt/ARCHITECTURE.md)。

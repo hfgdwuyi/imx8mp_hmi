@@ -11,7 +11,8 @@ core/types.h                 Patient / Pkg / Alarm
 core/appstate.h/.cpp         应用状态、患者流程、安装/回滚编排
 core/loadware_service.h/.cpp LoadwareService 接口 + PythonLoadwareService
 control/controlserver.h/.cpp /run/mr-hmi-qt.sock 控制通道
-ui/painter.h                 颜色、字体、QPainter 适配层
+ui/painter.h                 颜色、字体、QPainter 适配
+weston.ini                   HDMI-A-1 强制 1920x1080@60层
 ui/pages.h/.cpp              四个页面的绘制函数
 ui/hmiwindow.h/.cpp          QStackedWidget + 页面 + QTimer + 键盘
 ```
@@ -65,9 +66,11 @@ systemctl status mr-hmi-qt --no-pager
 systemctl restart mr-hmi-qt
 ```
 
-`start-qt-hmi.sh` 优先等待 HDMI `1920x1080`（最多约 10 秒）；没有 1080p 时
-使用当前 HDMI 模式，启动 Weston **kiosk-shell** + Qt。kiosk-shell 不启动
-desktop-shell 面板，所以屏幕上不会出现工具栏/桌面栏；Qt 页面按实际分辨率缩放。
+`start-qt-hmi.sh` 优先等待 HDMI `1920x1080`（最多约 16 秒）；没有 1080p 时
+使用当前 HDMI 模式，启动 Weston **kiosk-shell** + Qt。`qt/weston.ini` 显式
+指定 `HDMI-A-1:1920x1080@60`，避免 Weston 继承 fb0 的 800×600。kiosk-shell
+不启动 desktop-shell 面板，所以没有工具栏/桌面栏；如果 EDID 晚到，后台
+watchdog 会检测到 1080p 并重启 HMI。
 
 手工启动：
 
@@ -77,7 +80,7 @@ export WAYLAND_DISPLAY=wayland-0
 export QT_QPA_PLATFORM=wayland
 systemctl stop mr-hmi-qt
 pgrep -x weston >/dev/null || /usr/bin/weston --backend=drm-backend.so \
-  --tty=7 --socket=wayland-0 --idle-time=0 --shell=kiosk-shell.so --log=/tmp/weston_qt.log &
+  --tty=7 --socket=wayland-0 --config=/opt/mr-hmi/qt/weston.ini --idle-time=0 --shell=kiosk-shell.so --log=/tmp/weston_qt.log &
 cd /opt/mr-hmi/qt
 ./mr-hmi-qt --screen scan
 ```

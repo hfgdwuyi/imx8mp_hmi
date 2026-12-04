@@ -14,15 +14,17 @@ log() { echo "mr-hmi-qt: $*"; logger -t mr-hmi-qt "$*"; }
 
 has_1080p() { grep -q '^1920x1080' "$HDMI/modes" 2>/dev/null; }
 
-# Prefer 1080p, but don't leave the panel black if EDID only offers 800x600.
+# Prefer 1080p; fall back to the current mode after ~16s.
 n=0
-while ! has_1080p && [ "$n" -lt 5 ]; do
+while ! has_1080p && [ "$n" -lt 8 ]; do
     n=$((n + 1))
     sleep 2
 done
+FALLBACK=0
 if has_1080p; then
     log "HDMI 1920x1080 detected; starting Qt/Wayland"
 else
+    FALLBACK=1
     bytes=$(wc -c < "$HDMI/edid" 2>/dev/null || echo 0)
     log "HDMI 1920x1080 not available (EDID ${bytes} bytes); using current mode"
 fi
@@ -35,8 +37,24 @@ if ! pgrep -x weston >/dev/null 2>&1; then
     rm -f "$XDG_RUNTIME_DIR/wayland-0"
     chvt 7 2>/dev/null || true
     /usr/bin/weston --backend=drm-backend.so --tty=7 --socket=wayland-0 \
-        --idle-time=0 --shell=kiosk-shell.so --log=/tmp/weston_qt.log >/tmp/weston_qt.out 2>&1 &
+        --config=/opt/mr-hmi/qt/weston.ini --idle-time=0 --shell=kiosk-shell.so --log=/tmp/weston_qt.log >/tmp/weston_qt.out 2>&1 &
     sleep 2
+fi
+
+# If EDID was late, switch to 1080p as soon as it appears.
+if [ "$FALLBACK" = 1 ]; then
+    (
+        while sleep 5; do
+            if grep -q '^1920x1080' "$HDMI/modes" 2>/dev/null; then
+                cur=$(modetest -p 2>/dev/null | awk '$1==39 {print $4}' | tr -d '()')
+                if [ "$cur" != "1920x1080" ]; then
+                    log "HDMI 1080p appeared; restarting HMI"
+                    systemctl --no-block restart mr-hmi-qt
+                    exit 0
+                fi
+            fi
+        done
+    ) &
 fi
 
 export WAYLAND_DISPLAY=wayland-0
