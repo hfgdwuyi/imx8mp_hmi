@@ -65,8 +65,9 @@ systemctl status mr-hmi-qt --no-pager
 systemctl restart mr-hmi-qt
 ```
 
-`start-qt-hmi.sh` 等待 HDMI 出现 `1920x1080`，然后启动 Weston + Qt；
-EDID 未就绪时只等待并写日志，不再启动 Python 兜底。
+`start-qt-hmi.sh` 优先等待 HDMI `1920x1080`（最多约 10 秒）；没有 1080p 时
+使用当前 HDMI 模式，启动 Weston **kiosk-shell** + Qt。kiosk-shell 不启动
+desktop-shell 面板，所以屏幕上不会出现工具栏/桌面栏；Qt 页面按实际分辨率缩放。
 
 手工启动：
 
@@ -76,7 +77,7 @@ export WAYLAND_DISPLAY=wayland-0
 export QT_QPA_PLATFORM=wayland
 systemctl stop mr-hmi-qt
 pgrep -x weston >/dev/null || /usr/bin/weston --backend=drm-backend.so \
-  --tty=7 --socket=wayland-0 --idle-time=0 --log=/tmp/weston_qt.log &
+  --tty=7 --socket=wayland-0 --idle-time=0 --shell=kiosk-shell.so --log=/tmp/weston_qt.log &
 cd /opt/mr-hmi/qt
 ./mr-hmi-qt --screen scan
 ```

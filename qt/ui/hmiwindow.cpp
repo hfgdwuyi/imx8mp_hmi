@@ -3,6 +3,7 @@
 #include "control/controlserver.h"
 #include <QStackedWidget>
 #include <QVBoxLayout>
+#include <QFrame>
 #include <QPainter>
 #include <QKeyEvent>
 #include <QThread>
@@ -21,6 +22,9 @@ protected:
         QPainter qp(this);
         qp.setRenderHint(QPainter::Antialiasing, true);
         qp.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        // The design is authored at 1920x1080; scale to the real output.
+        if (width() > 0 && height() > 0)
+            qp.scale(width() / 1920.0, height() / 1080.0);
         std::lock_guard<std::mutex> lk(app_.mtx);
         draw(qp);
     }
@@ -62,11 +66,13 @@ HmiWindow::HmiWindow(const QString& family, bool startControl)
     setCursor(Qt::BlankCursor);
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent);
+    setWindowFlag(Qt::FramelessWindowHint, true);
 
     phantom_ = QImage("/opt/mr-hmi/bin/assets/mr_slice_hd.jpg");
     if (phantom_.isNull()) phantom_ = QImage("assets/mr_slice_hd.jpg");
 
     stack_ = new QStackedWidget(this);
+    stack_->setFrameShape(QFrame::NoFrame);
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);

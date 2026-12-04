@@ -1,5 +1,5 @@
 [Unit]
-Description=MR-8000 Qt HMI (Weston/Wayland, 1920x1080)
+Description=MR-8000 Qt HMI (Weston/Wayland)
 Documentation=file:///opt/mr-hmi/qt/README.md
 After=multi-user.target
 Conflicts=weston@root.service

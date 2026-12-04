@@ -1,7 +1,7 @@
 #!/bin/sh
-# Wait for HDMI 1920x1080, then start Weston + Qt fullscreen.
-# No Python fallback: if EDID is missing, wait and log instead of
-# starting a wrong-size UI.
+# Prefer HDMI 1920x1080, fall back to the current mode after ~10s.
+# Use Weston kiosk-shell so no desktop panel/toolbar is drawn.
+# Qt scales the 1920x1080 design to the real output size.
 set -u
 
 HDMI=""
@@ -12,17 +12,20 @@ done
 
 log() { echo "mr-hmi-qt: $*"; logger -t mr-hmi-qt "$*"; }
 
+has_1080p() { grep -q '^1920x1080' "$HDMI/modes" 2>/dev/null; }
+
+# Prefer 1080p, but don't leave the panel black if EDID only offers 800x600.
 n=0
-while ! grep -q '^1920x1080' "$HDMI/modes" 2>/dev/null; do
+while ! has_1080p && [ "$n" -lt 5 ]; do
     n=$((n + 1))
-    if [ $((n % 15)) -eq 0 ]; then
-        bytes=$(wc -c < "$HDMI/edid" 2>/dev/null || echo 0)
-        log "waiting for HDMI 1920x1080 (EDID ${bytes} bytes)"
-    fi
     sleep 2
 done
-
-log "HDMI 1920x1080 detected; starting Qt/Wayland"
+if has_1080p; then
+    log "HDMI 1920x1080 detected; starting Qt/Wayland"
+else
+    bytes=$(wc -c < "$HDMI/edid" 2>/dev/null || echo 0)
+    log "HDMI 1920x1080 not available (EDID ${bytes} bytes); using current mode"
+fi
 
 export XDG_RUNTIME_DIR=/run/user/0
 mkdir -p "$XDG_RUNTIME_DIR"
@@ -32,7 +35,7 @@ if ! pgrep -x weston >/dev/null 2>&1; then
     rm -f "$XDG_RUNTIME_DIR/wayland-0"
     chvt 7 2>/dev/null || true
     /usr/bin/weston --backend=drm-backend.so --tty=7 --socket=wayland-0 \
-        --idle-time=0 --log=/tmp/weston_qt.log >/tmp/weston_qt.out 2>&1 &
+        --idle-time=0 --shell=kiosk-shell.so --log=/tmp/weston_qt.log >/tmp/weston_qt.out 2>&1 &
     sleep 2
 fi
 
